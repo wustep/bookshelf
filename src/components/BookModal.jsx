@@ -25,6 +25,11 @@ export function BookModal({
 	const [isTransitioning, setIsTransitioning] = useState(false)
 	const [displayedBook, setDisplayedBook] = useState(book)
 	const [foundFallbackOrigin, setFoundFallbackOrigin] = useState(false)
+	// Width the fixed modal lays out in, read on mount before the body scroll
+	// lock. Unlike window.innerWidth it excludes a classic scrollbar, whose
+	// gutter stays reserved (scrollbar-gutter: stable), so the book lines up
+	// with its shelf card instead of landing half a scrollbar to the left.
+	const [layoutWidth] = useState(() => document.documentElement.clientWidth)
 	const modalRef = useRef(null)
 	const isClosingRef = useRef(false)
 	const timersRef = useRef({
@@ -87,7 +92,7 @@ export function BookModal({
 				const updatedRect = bookCard.getBoundingClientRect()
 				const cardCenterX = updatedRect.left + updatedRect.width / 2
 				const cardCenterY = updatedRect.top + updatedRect.height / 2
-				const centerX = window.innerWidth / 2
+				const centerX = layoutWidth / 2
 				const centerY = window.innerHeight / 2
 
 				// Calculate new origin offset (2:3 single book, matching CSS)
@@ -116,7 +121,7 @@ export function BookModal({
 			isClosingRef.current = false
 			onClose()
 		}, closeTime)
-	}, [onClose, animationPhase, originPosition, book?.id])
+	}, [onClose, animationPhase, originPosition, book?.id, layoutWidth])
 
 	// Handle opening the modal
 	useEffect(() => {
@@ -199,7 +204,7 @@ export function BookModal({
 	if (!isOpen && animationPhase === "idle") return null
 
 	// Calculate origin offset for the lift animation
-	const centerX = typeof window !== "undefined" ? window.innerWidth / 2 : 0
+	const centerX = layoutWidth / 2
 	const centerY = typeof window !== "undefined" ? window.innerHeight / 2 : 0
 
 	// Modal dimensions (2:3 single book proportions, matching CSS)
