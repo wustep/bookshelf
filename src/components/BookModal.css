@@ -80,9 +80,10 @@
 }
 
 /* Phase 3: Closing - reverse the animation */
-/* First cover closes (0-40%), then book shrinks and returns (40-100%) */
+/* First the cover closes (0-33%), the book glides home (33-86%), then it
+   cross-fades into its shelf card. Spans the full 750ms JS close timer. */
 .book-modal--closing .book-modal__book {
-	animation: bookDrop 0.7s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+	animation: bookDrop 0.75s linear forwards;
 }
 
 @keyframes bookDrop {
@@ -91,19 +92,41 @@
 		opacity: 1;
 		filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.4));
 	}
-	/* Hold position while cover closes */
-	40% {
+	/* Hold while the cover closes; start moving as it settles */
+	33% {
 		transform: translate(0, 0) scale(1);
-		opacity: 1;
 		filter: drop-shadow(0 25px 50px rgba(0, 0, 0, 0.35));
+		animation-timing-function: cubic-bezier(0.4, 0, 0.15, 1);
 	}
-	/* Then smoothly return to origin */
+	/* Glide home fully solid and settle into the shelf slot... */
+	86% {
+		transform: translate(var(--origin-x), var(--origin-y))
+			scale(var(--origin-scale));
+		opacity: 1;
+		filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.1));
+	}
+	/* ...then hand off to the card underneath */
 	100% {
 		transform: translate(var(--origin-x), var(--origin-y))
 			scale(var(--origin-scale));
 		opacity: 0;
 		filter: drop-shadow(0 5px 15px rgba(0, 0, 0, 0.1));
 	}
+}
+
+/* Bring the shelf card back underneath the landing book, so the book
+   cross-fades into it instead of leaving an empty slot */
+:root:has(.book-modal--closing:not(.book-modal--no-origin))
+	.book-card--lifted
+	> * {
+	opacity: 1;
+	transition: opacity 0.1s ease 0.6s;
+}
+
+:root:has(.book-modal--closing:not(.book-modal--no-origin))
+	.book-card--lifted
+	> .book-card__placeholder {
+	opacity: 0;
 }
 
 /* Fast closing - when interrupted mid-animation */
@@ -153,9 +176,12 @@
 	transition: opacity 0.1s ease;
 }
 
-/* Front cover - full book size, flips open from right edge */
+/* Front cover - full book size, flips open from right edge.
+   The book's drop-shadow filter flattens it (no 3D depth sorting), so layer
+   the cover above the pages explicitly: it closes down onto the paper. */
 .book-modal__cover {
 	position: absolute;
+	z-index: 1;
 	left: 0;
 	top: 0;
 	width: 100%;
@@ -281,6 +307,8 @@
 	box-shadow: 4px 4px 20px rgba(0, 0, 0, 0.15);
 	opacity: 0;
 	overflow: hidden;
+	/* Keep the seam's z-indexes local, under the cover */
+	isolation: isolate;
 	transition: opacity 0.3s ease;
 }
 
@@ -293,9 +321,10 @@
 	opacity: 1;
 }
 
+/* Keep the paper under the cover as it swings shut; drop it once covered */
 .book-modal--closing .book-modal__pages {
 	opacity: 0;
-	transition: opacity 0.15s ease;
+	transition: opacity 0.06s linear 0.2s;
 }
 
 @keyframes pagesAppear {
@@ -307,19 +336,21 @@
 	}
 }
 
-/* Center seam/spine shadow between cover flap and page */
+/* Center seam: gutter shadow where the page curves into the binding.
+   Dark right at the fold, then a long eased falloff (no visible band edge). */
 .book-modal__pages::before {
 	content: "";
 	position: absolute;
 	left: 0;
 	top: 0;
 	bottom: 0;
-	width: 30px;
+	width: 34px;
 	background: linear-gradient(
 		to right,
-		var(--page-seam-1) 0%,
-		var(--page-seam-2) 15%,
-		var(--page-seam-3) 50%,
+		var(--page-seam-1) 0,
+		var(--page-seam-2) 3px,
+		var(--page-seam-3) 12px,
+		color-mix(in srgb, var(--page-seam-3) 40%, transparent) 22px,
 		transparent 100%
 	);
 	border-radius: 12px 0 0 12px;
@@ -327,16 +358,34 @@
 	z-index: 5;
 }
 
-/* Spine highlight line */
+/* Fold crease: a hairline shadow with a faint highlight beside it,
+   tapering out at head and tail instead of stopping short */
 .book-modal__pages::after {
 	content: "";
 	position: absolute;
 	left: 0;
-	top: 5%;
-	bottom: 5%;
+	top: 0;
+	bottom: 0;
 	width: 2px;
-	background: var(--page-spine-line);
-	border-radius: 1px;
+	background: linear-gradient(
+		to right,
+		var(--page-spine-line) 0 1px,
+		var(--page-spine-highlight) 1px 2px
+	);
+	-webkit-mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		#000 7%,
+		#000 93%,
+		transparent
+	);
+	mask-image: linear-gradient(
+		to bottom,
+		transparent,
+		#000 7%,
+		#000 93%,
+		transparent
+	);
 	pointer-events: none;
 	z-index: 6;
 }
@@ -701,6 +750,29 @@
 	.book-modal--closing .book-modal__book,
 	.book-modal--closing-fast .book-modal__book {
 		animation: mobileDisappear 0.2s ease-in forwards;
+	}
+
+	/* Close is 200ms here: fade the backdrop within it so nothing pops at unmount */
+	.book-modal--closing,
+	.book-modal--closing-fast {
+		transition: background 0.2s ease, backdrop-filter 0.2s ease;
+	}
+
+	/* The sheet slides away as one piece rather than its paper vanishing first */
+	.book-modal--closing .book-modal__pages,
+	.book-modal--closing-fast .book-modal__pages {
+		opacity: 1;
+		transition: none;
+	}
+
+	.book-modal--closing .book-modal__content {
+		transform: none;
+	}
+
+	:root:has(.book-modal--closing:not(.book-modal--no-origin))
+		.book-card--lifted
+		> * {
+		transition: opacity 0.15s ease 0.05s;
 	}
 
 	@keyframes mobileAppear {

@@ -24,7 +24,7 @@ Same roles: bg `#131110`, card `#211e1b`, ink `#f3efe9` / `#b5aca1` / `#8a8177`,
 
 ### Book pages (`--page-*`)
 
-The modal interior is themed as paper: `--page-face/mid/edge` (page gradient), `--page-ink-strong/ink/muted/faint` (text ramp), `--page-rule`, `--page-seam-*` (spine shadow), `--cover-back-*`, `--modal-btn-*`. Light = paper in daylight; dark = paper by lamplight. Never hardcode colors inside the modal — extend these tokens.
+The modal interior is themed as paper: `--page-face/mid/edge` (page gradient), `--page-ink-strong/ink/muted/faint` (text ramp), `--page-rule`, `--page-seam-*` (gutter shadow), `--page-spine-line/highlight` (fold crease), `--cover-back-*`, `--modal-btn-*`. Light = paper in daylight; dark = paper by lamplight. Never hardcode colors inside the modal — extend these tokens.
 
 ### Book color (`--book-color`)
 
